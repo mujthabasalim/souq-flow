@@ -501,11 +501,17 @@ export default function StorefrontClient({
                           {p.sub_category ? ` • ${p.sub_category}` : ""}
                         </p>
                         <h3 className="font-semibold text-[#161917] dark:text-[#f2efe9] mt-1 line-clamp-2 leading-snug">
-                          {p.name}
+                          {formatProductTitle(p.name, p.brand)}
                         </h3>
                         <p className="text-xs text-[#5d6560] dark:text-[#98a09b] mt-1 truncate">
-                          {[p.brand, p.variant].filter(Boolean).join(" • ") ||
-                            "\u00A0"}
+                          {[
+                            p.brand && p.brand.toLowerCase() !== "unbranded"
+                              ? p.brand
+                              : null,
+                            p.variant,
+                          ]
+                            .filter(Boolean)
+                            .join(" • ") || "\u00A0"}
                         </p>
                       </div>
                     </button>
@@ -596,7 +602,7 @@ export default function StorefrontClient({
                     : ""}
                 </span>
                 <h2 className="text-xl font-semibold tracking-tight mt-0.5">
-                  {selectedProduct.name}
+                  {formatProductTitle(selectedProduct.name, selectedProduct.brand)}
                 </h2>
               </div>
               <button
@@ -655,11 +661,12 @@ export default function StorefrontClient({
               <span className="px-2.5 py-1 rounded-lg bg-[#efece4] dark:bg-[#1e2320] font-medium">
                 {selectedProduct.condition}
               </span>
-              {selectedProduct.brand && (
-                <span className="px-2.5 py-1 rounded-lg bg-[#efece4] dark:bg-[#1e2320]">
-                  Brand: {selectedProduct.brand}
-                </span>
-              )}
+              {selectedProduct.brand &&
+                selectedProduct.brand.toLowerCase() !== "unbranded" && (
+                  <span className="px-2.5 py-1 rounded-lg bg-[#efece4] dark:bg-[#1e2320]">
+                    Brand: {selectedProduct.brand}
+                  </span>
+                )}
               {selectedProduct.variant && (
                 <span className="px-2.5 py-1 rounded-lg bg-[#efece4] dark:bg-[#1e2320]">
                   {selectedProduct.variant}

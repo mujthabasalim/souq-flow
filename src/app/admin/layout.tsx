@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Settings,
   BarChart3,
+  CreditCard,
   Menu,
   X,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
 const navItems = [
   { href: "/admin/inventory", label: "Inventory", icon: Package },
   { href: "/admin/pos", label: "POS / Billing", icon: ShoppingCart },
+  { href: "/admin/credits", label: "Credits", icon: CreditCard },
   { href: "/admin/exchange", label: "Money Exchange", icon: ArrowLeftRight },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
   { href: "/admin/settings", label: "Settings", icon: Settings },

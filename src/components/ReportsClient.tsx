@@ -50,7 +50,7 @@ type Invoice = {
   discount: number;
   total: number;
   payment_mode: string;
-  payment_details?: { cash?: number; upi?: number; card?: number } | null;
+  payment_details?: { cash?: number; upi?: number; card?: number; credit?: number } | null;
   status?: "COMPLETED" | "VOIDED";
   created_at: string;
   invoice_items?: InvoiceItem[];
@@ -114,6 +114,7 @@ export default function ReportsClient({
   products,
   initialMovements,
   initialRegisters,
+  creditPayments = [],
 }: {
   shop: Shop;
   invoices: Invoice[];
@@ -121,6 +122,7 @@ export default function ReportsClient({
   products: ProductSummary[];
   initialMovements: CashMovement[];
   initialRegisters: DailyRegister[];
+  creditPayments?: Array<{ id: string; amount: number; payment_mode: string; created_at: string }>;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -306,19 +308,32 @@ export default function ReportsClient({
       else cashOutflows += Number(m.amount || 0);
     }
 
+    let creditCashCollected = 0;
+    for (const cp of creditPayments) {
+      if (getISTDateString(cp.created_at) !== todayStr) continue;
+      if (cp.payment_mode === "Cash") creditCashCollected += Number(cp.amount || 0);
+    }
+
     const expectedClosing =
-      opening + cashSales + exchCashIn + cashDeposits - exchCashOut - cashOutflows;
+      opening +
+      cashSales +
+      creditCashCollected +
+      exchCashIn +
+      cashDeposits -
+      exchCashOut -
+      cashOutflows;
 
     return {
       opening,
       cashSales,
+      creditCashCollected,
       exchCashIn,
       exchCashOut,
       cashDeposits,
       cashOutflows,
       expectedClosing,
     };
-  }, [openingInput, invoices, exchangeTxs, movements, todayStr]);
+  }, [openingInput, invoices, exchangeTxs, movements, creditPayments, todayStr]);
 
   const report = useMemo(() => {
     let totalSales = 0;
@@ -328,6 +343,7 @@ export default function ReportsClient({
     let cashTotal = 0;
     let upiTotal = 0;
     let cardTotal = 0;
+    let creditTotal = 0;
 
     const itemMap: Record<string, { name: string; qty: number; revenue: number }> = {};
 
@@ -339,10 +355,12 @@ export default function ReportsClient({
       if (inv.payment_mode === "Cash") cashTotal += total;
       else if (inv.payment_mode === "UPI") upiTotal += total;
       else if (inv.payment_mode === "Card") cardTotal += total;
+      else if (inv.payment_mode === "Credit") creditTotal += total;
       else if (inv.payment_mode === "Mixed" && inv.payment_details) {
         cashTotal += Number(inv.payment_details.cash || 0);
         upiTotal += Number(inv.payment_details.upi || 0);
         cardTotal += Number(inv.payment_details.card || 0);
+        creditTotal += Number(inv.payment_details.credit || 0);
       }
 
       for (const item of inv.invoice_items || []) {
@@ -393,6 +411,7 @@ export default function ReportsClient({
       cashTotal,
       upiTotal,
       cardTotal,
+      creditTotal,
       topProducts,
       exchangeVolume,
       exchangeProfit,
@@ -532,8 +551,13 @@ export default function ReportsClient({
       `*${shop.name} — ${labelMap[preset]}*\n\n` +
       (invLines.length > 0 ? `${invLines.join("\n")}\n\n` : "No invoices.\n\n") +
       `*Day Sales Total (Before OB): ₹${report.totalSales.toLocaleString("en-IN")}*\n` +
-      `(Cash: ₹${report.cashTotal.toLocaleString("en-IN")} | UPI: ₹${report.upiTotal.toLocaleString("en-IN")} | Card: ₹${report.cardTotal.toLocaleString("en-IN")})\n\n` +
+      `(Cash: ₹${report.cashTotal.toLocaleString("en-IN")} | UPI: ₹${report.upiTotal.toLocaleString("en-IN")} | Card: ₹${report.cardTotal.toLocaleString("en-IN")}${
+        report.creditTotal > 0 ? ` | Credit: ₹${report.creditTotal.toLocaleString("en-IN")}` : ""
+      })\n\n` +
       `OB (Opening Balance): ₹${todayDrawer.opening.toLocaleString("en-IN")}\n` +
+      (todayDrawer.creditCashCollected > 0
+        ? `Credit Cash Collected: +₹${todayDrawer.creditCashCollected.toLocaleString("en-IN")}\n`
+        : "") +
       (todayDrawer.cashOutflows > 0
         ? `Cash Outflows: -₹${todayDrawer.cashOutflows.toLocaleString("en-IN")}\n`
         : "") +
@@ -1229,6 +1253,8 @@ export default function ReportsClient({
           cashTotal={report.cashTotal}
           upiTotal={report.upiTotal}
           cardTotal={report.cardTotal}
+          creditTotal={report.creditTotal}
+          creditCashCollected={todayDrawer.creditCashCollected}
           exchangeCount={report.exchangeCount}
           exchangeVolume={report.exchangeVolume}
           exchangeProfit={report.exchangeProfit}

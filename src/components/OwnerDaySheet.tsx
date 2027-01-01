@@ -51,6 +51,8 @@ export default function OwnerDaySheet({
   cashTotal,
   upiTotal,
   cardTotal,
+  creditTotal = 0,
+  creditCashCollected = 0,
   exchangeCount,
   exchangeVolume,
   exchangeProfit,
@@ -72,6 +74,8 @@ export default function OwnerDaySheet({
   cashTotal: number;
   upiTotal: number;
   cardTotal: number;
+  creditTotal?: number;
+  creditCashCollected?: number;
   exchangeCount: number;
   exchangeVolume: number;
   exchangeProfit: number;
@@ -259,6 +263,11 @@ export default function OwnerDaySheet({
                   <span>
                     Card: <strong>₹{cardTotal.toLocaleString("en-IN")}</strong>
                   </span>
+                  {creditTotal > 0 && (
+                    <span className="text-rose-700">
+                      Credit: <strong>₹{creditTotal.toLocaleString("en-IN")}</strong>
+                    </span>
+                  )}
                   {totalDiscount > 0 && (
                     <span className="text-emerald-700">
                       Discounts Given:{" "}
@@ -324,6 +333,14 @@ export default function OwnerDaySheet({
                     +₹{cashTotal.toLocaleString("en-IN")}
                   </span>
                 </div>
+                {creditCashCollected > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>+ Credit Cash Collected</span>
+                    <span className="font-semibold">
+                      +₹{creditCashCollected.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
                 {exchCashIn > 0 && (
                   <div className="flex justify-between text-emerald-700">
                     <span>+ Exchange Cash In</span>

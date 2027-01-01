@@ -55,6 +55,7 @@ type PaymentDetails = {
   cash?: number;
   upi?: number;
   card?: number;
+  credit?: number;
 };
 
 type InvoiceRow = {
@@ -68,6 +69,8 @@ type InvoiceRow = {
   total: number;
   payment_mode: string;
   payment_details?: PaymentDetails | null;
+  credit_status?: "PAID" | "PARTIAL" | "UNPAID";
+  paid_amount?: number;
   status?: "COMPLETED" | "VOIDED";
   notes: string | null;
   created_at: string;
@@ -112,11 +115,12 @@ export default function PosClient({
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMode, setPaymentMode] = useState<
-    "Cash" | "UPI" | "Card" | "Mixed"
+    "Cash" | "UPI" | "Card" | "Mixed" | "Credit"
   >("Cash");
   const [mixedCash, setMixedCash] = useState("");
   const [mixedUpi, setMixedUpi] = useState("");
   const [mixedCard, setMixedCard] = useState("");
+  const [mixedCredit, setMixedCredit] = useState("");
   const [processing, setProcessing] = useState(false);
 
   // Invoice preview / print modal
@@ -331,11 +335,22 @@ export default function PosClient({
     if (cart.length === 0) return;
 
     let paymentDetails: PaymentDetails | null = null;
-    if (paymentMode === "Mixed") {
+    let paidAmount = grandTotal;
+    let creditStatus: "PAID" | "PARTIAL" | "UNPAID" = "PAID";
+
+    if (paymentMode === "Credit") {
+      if (!customerName.trim() || !customerPhone.trim()) {
+        toast("Customer Name and Phone are required for Credit bills.", "error");
+        return;
+      }
+      paidAmount = 0;
+      creditStatus = "UNPAID";
+    } else if (paymentMode === "Mixed") {
       const c = Number(mixedCash || 0);
       const u = Number(mixedUpi || 0);
       const k = Number(mixedCard || 0);
-      const sum = c + u + k;
+      const cr = Number(mixedCredit || 0);
+      const sum = c + u + k + cr;
       if (Math.abs(sum - grandTotal) > 0.01) {
         toast(
           `Mixed payment split (₹${sum.toLocaleString("en-IN")}) must equal Grand Total (₹${grandTotal.toLocaleString("en-IN")}).`,
@@ -343,7 +358,13 @@ export default function PosClient({
         );
         return;
       }
-      paymentDetails = { cash: c, upi: u, card: k };
+      if (cr > 0 && (!customerName.trim() || !customerPhone.trim())) {
+        toast("Customer Name and Phone are required when Credit is included.", "error");
+        return;
+      }
+      paymentDetails = { cash: c, upi: u, card: k, credit: cr };
+      paidAmount = c + u + k;
+      creditStatus = cr <= 0 ? "PAID" : paidAmount > 0 ? "PARTIAL" : "UNPAID";
     }
 
     setProcessing(true);
@@ -365,6 +386,8 @@ export default function PosClient({
         total: grandTotal,
         payment_mode: paymentMode,
         payment_details: paymentDetails,
+        paid_amount: paidAmount,
+        credit_status: creditStatus,
       })
       .select()
       .single();
@@ -449,6 +472,7 @@ export default function PosClient({
     setMixedCash("");
     setMixedUpi("");
     setMixedCard("");
+    setMixedCredit("");
     setProcessing(false);
     toast(`Invoice ${invoiceNumber} completed!`, "success");
     router.refresh();
@@ -893,7 +917,7 @@ export default function PosClient({
                     value={paymentMode}
                     onChange={(e) =>
                       setPaymentMode(
-                        e.target.value as "Cash" | "UPI" | "Card" | "Mixed"
+                        e.target.value as "Cash" | "UPI" | "Card" | "Mixed" | "Credit"
                       )
                     }
                     className="w-full px-3 py-2 border border-[#e3dfd5] dark:border-[#2a302c] rounded-xl text-sm bg-white dark:bg-[#0e1110]"
@@ -902,9 +926,16 @@ export default function PosClient({
                     <option value="UPI">UPI</option>
                     <option value="Card">Card</option>
                     <option value="Mixed">Mixed (Split)</option>
+                    <option value="Credit">Credit (Pay Later)</option>
                   </select>
                 </div>
               </div>
+
+              {paymentMode === "Credit" && (
+                <div className="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-800 dark:text-rose-200">
+                  Customer Name and Phone are required for Credit bills.
+                </div>
+              )}
 
               {paymentMode === "Mixed" && (
                 <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl space-y-2">
@@ -912,7 +943,7 @@ export default function PosClient({
                     Mixed Split (Must equal ₹
                     {grandTotal.toLocaleString("en-IN")})
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div>
                       <label className="block text-[11px] text-[#5d6560] dark:text-[#98a09b] mb-0.5">
                         Cash (₹)
@@ -949,6 +980,19 @@ export default function PosClient({
                         placeholder="0"
                         value={mixedCard}
                         onChange={(e) => setMixedCard(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-[#e3dfd5] dark:border-[#2a302c] rounded-lg bg-white dark:bg-[#0e1110] text-xs tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#5d6560] dark:text-[#98a09b] mb-0.5">
+                        Credit (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        value={mixedCredit}
+                        onChange={(e) => setMixedCredit(e.target.value)}
                         className="w-full px-2 py-1.5 border border-[#e3dfd5] dark:border-[#2a302c] rounded-lg bg-white dark:bg-[#0e1110] text-xs tabular-nums"
                       />
                     </div>

@@ -13,6 +13,7 @@ async function ReportsLoader() {
     { data: products },
     { data: cashMovements },
     { data: registers },
+    { data: creditPayments },
   ] = await Promise.all([
     supabase
       .from("invoices")
@@ -40,6 +41,12 @@ async function ReportsLoader() {
       .eq("shop_id", shop.id)
       .order("register_date", { ascending: false })
       .limit(30),
+    supabase
+      .from("credit_payments")
+      .select("id, amount, payment_mode, created_at")
+      .eq("shop_id", shop.id)
+      .order("created_at", { ascending: false })
+      .limit(200),
   ]);
 
   return (
@@ -50,6 +57,7 @@ async function ReportsLoader() {
       products={products || []}
       initialMovements={cashMovements || []}
       initialRegisters={registers || []}
+      creditPayments={creditPayments || []}
     />
   );
 }
